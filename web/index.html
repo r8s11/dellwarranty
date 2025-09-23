@@ -1,0 +1,84 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>WeatherAPI REST call demo</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 2rem; }
+        form { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+        input, button { padding: .5rem .6rem; font-size: 1rem; }
+        #output { white-space: pre-wrap; background: #f6f8fa; padding: 1rem; border-radius: 6px; }
+        small { color: #555; }
+    </style>
+</head>
+<body>
+    <h1>WeatherAPI REST call</h1>
+
+    <form id="weather-form">
+        <input id="apiKey" type="password" placeholder="WeatherAPI key" required />
+        <input id="query" type="text" placeholder="City or lat,lon (e.g., London or 51.52,-0.11)" required />
+        <button type="submit">Get current weather</button>
+    </form>
+    <small>Tip: Key is kept in this browser via localStorage for convenience.</small>
+
+    <h3>Response</h3>
+    <div id="output">Awaiting request…</div>
+
+    <script>
+        const keyInput = document.getElementById('apiKey');
+        const queryInput = document.getElementById('query');
+        const output = document.getElementById('output');
+        const form = document.getElementById('weather-form');
+
+        // Load saved key if present
+        const savedKey = localStorage.getItem('weatherapi_key');
+        if (savedKey) keyInput.value = savedKey;
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const key = keyInput.value.trim();
+            const q = queryInput.value.trim();
+            if (!key || !q) return;
+
+            // Persist key for convenience (remove if you don't want this)
+            localStorage.setItem('weatherapi_key', key);
+
+            const url = new URL('https://api.weatherapi.com/v1/current.json');
+            url.search = new URLSearchParams({
+                key,
+                q,           // city name, ZIP, IP, or "lat,lon"
+                aqi: 'no'
+            }).toString();
+
+            output.textContent = 'Loading…';
+
+            try {
+                const res = await fetch(url.toString(), { method: 'GET' });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    const msg = data?.error?.message || `HTTP ${res.status}`;
+                    throw new Error(msg);
+                }
+
+                // Pretty summary + full JSON
+                const summary = [
+                    `Location: ${data.location.name}, ${data.location.region}, ${data.location.country}`,
+                    `Local time: ${data.location.localtime}`,
+                    `Temp: ${data.current.temp_c} °C (${data.current.temp_f} °F)`,
+                    `Condition: ${data.current.condition.text}`,
+                    `Wind: ${data.current.wind_kph} kph`,
+                    `Humidity: ${data.current.humidity}%`
+                ].join('\n');
+
+                output.textContent = summary + '\n\nRaw JSON:\n' + JSON.stringify(data, null, 2);
+            } catch (err) {
+                output.textContent = 'Error: ' + (err?.message || String(err));
+            }
+        });
+    </script>
+</body>
+</html>
